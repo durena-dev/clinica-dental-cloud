@@ -14,6 +14,11 @@ Este repositorio es la **base de datos** del sistema. Contiene:
 - Los datos ficticios de desarrollo (`supabase/seed.sql`).
 - Las pruebas pgTAP que verifican las reglas de negocio dentro de la base.
 
+Las invitaciones al portal se almacenan en `app_private.patient_invitations`:
+solo hay un enlace abierto por paciente, el token se guarda como hash y la
+tabla no es visible a los roles `anon` y `authenticated`. Esta migración debe
+aplicarse antes de desplegar el flujo de activación de la API.
+
 El API y el frontend viven en sus propios repositorios:
 
 - API: https://github.com/Diegoalru/clinica-dental-api-cloud
