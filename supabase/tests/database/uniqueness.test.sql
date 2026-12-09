@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(16);
+SELECT plan(20);
 
 INSERT INTO roles (name) VALUES ('DENTIST'), ('PATIENT') ON CONFLICT (name) DO NOTHING;
 INSERT INTO users (id_role, full_name, email, password_hash)
@@ -140,6 +140,34 @@ SELECT throws_ok(
   '23514',
   'new row for relation "services" violates check constraint "services_status_check"',
   'an invalid service status is rejected'
+);
+
+INSERT INTO services (name, duration_minutes, price) VALUES ('TEST-Crown', 60, 100), ('TEST-Bridge', 60, 100);
+
+SELECT throws_ok(
+  $$INSERT INTO services (name, duration_minutes, price) VALUES ('test-CROWN', 30, 50)$$,
+  '23505',
+  'duplicate key value violates unique constraint "services_name_lower_key"',
+  'two services cannot have the same name in different case'
+);
+
+SELECT throws_ok(
+  $$UPDATE services SET name = 'TEST-CROWN' WHERE name = 'TEST-Bridge'$$,
+  '23505',
+  'duplicate key value violates unique constraint "services_name_lower_key"',
+  'a service cannot be renamed to the name of another one in different case'
+);
+
+SELECT lives_ok(
+  $$UPDATE services SET name = 'TEST-CROWN' WHERE name = 'TEST-Crown'$$,
+  'the case of a service name can be changed'
+);
+
+SELECT throws_ok(
+  $$INSERT INTO specialties (name) VALUES ('test-GENERAL')$$,
+  '23505',
+  'duplicate key value violates unique constraint "specialties_name_lower_key"',
+  'two specialties cannot have the same name in different case'
 );
 
 SELECT * FROM finish();

@@ -40,6 +40,7 @@ Table specialties {
   id_specialty smallint [pk, increment]
   name varchar(100) [unique, not null]
   description varchar(300)
+  indexes { `lower(name)` [unique, name: 'specialties_name_lower_key'] }
 }
 
 Table dentists {
@@ -61,6 +62,7 @@ Table services {
   status varchar(10) [not null, default: 'ACTIVE']
   created_at timestamptz [not null]
   updated_at timestamptz [not null]
+  indexes { `lower(name)` [unique, name: 'services_name_lower_key'] }
 }
 
 Table dentist_services {
