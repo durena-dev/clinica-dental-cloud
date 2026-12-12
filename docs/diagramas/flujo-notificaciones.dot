@@ -1,0 +1,47 @@
+// Proceso 3: notificaciones por correo. Fuente de docs/flujo-notificaciones.png (cómo regenerarlo: docs/diagramas/README.md)
+digraph notificaciones {
+  graph [label="Proceso 3: Notificaciones por correo", labelloc=t, fontsize=20, fontname="Arial", pad=0.4, nodesep=0.5, ranksep=0.55, bgcolor=white]
+  node  [shape=box, style="rounded,filled", fontname="Arial", fontsize=13, penwidth=1.3, margin="0.25,0.12", color="#475569", fillcolor="#e0e7ff"]
+  edge  [fontname="Arial", fontsize=11, color="#475569", penwidth=1.4]
+
+  inicio      [label="Inicio\nSe guarda, reprograma o cancela una cita", color="#ea580c", fillcolor="#fff7ed"]
+  cambio      [label="¿Qué cambió?", shape=diamond, style=filled, color="#ca8a04", fillcolor="#fef9c3"]
+  nueva       [label="Crear CONFIRMATION (ahora) y\nREMINDER (24 h antes), en PENDING"]
+  reprogramada[label="Anular los avisos pendientes; nueva\nCONFIRMATION con el horario anterior\ny nuevo REMINDER"]
+  cancelada   [label="Anular los avisos pendientes\ny crear CANCELLATION"]
+  despertar   [label="El API envía enseguida lo que\nya venció (confirmación, cancelación)"]
+  job         [label="Job de Azure cada 5 minutos\n(aunque el API esté apagado)", color="#0d9488", fillcolor="#ccfbf1"]
+  tomar       [label="Tomar notificaciones PENDING\ncon scheduled_for vencido\n(bloqueo de fila: nunca se envían dos veces)"]
+  decidir     [label="¿La cita sigue activa\ny el paciente tiene un\ncorreo válido?", shape=diamond, style=filled, color="#ca8a04", fillcolor="#fef9c3"]
+  no_aplica   [label="Cita cancelada o ya empezada: CANCELLED\nSin correo o correo inválido: FAILED\n(last_error dice por qué)", color="#dc2626", fillcolor="#fee2e2"]
+  enviar      [label="Enviar por Gmail SMTP"]
+  aceptado    [label="¿El servidor\nlo aceptó?", shape=diamond, style=filled, color="#ca8a04", fillcolor="#fef9c3"]
+  enviada     [label="SENT con sent_at"]
+  reintentar  [label="¿Error transitorio y\nquedan reintentos?", shape=diamond, style=filled, color="#ca8a04", fillcolor="#fef9c3"]
+  espera      [label="Sigue PENDING: retry_count + 1,\nlast_error y próximo intento en\nscheduled_for (1, 5 y 15 minutos)"]
+  fallida     [label="FAILED (definitivo)\nRecepción puede reenviar la confirmación", color="#dc2626", fillcolor="#fee2e2"]
+  fin         [label="Fin\nPaciente notificado", color="#16a34a", fillcolor="#dcfce7"]
+  fin_no      [label="Fin\nSin envío (queda registrado)", fillcolor="#f1f5f9"]
+
+  inicio -> cambio
+  cambio -> nueva        [label="Nueva"]
+  cambio -> reprogramada [label="Reprogramada"]
+  cambio -> cancelada    [label="Cancelada"]
+  nueva -> despertar
+  reprogramada -> despertar
+  cancelada -> despertar
+  despertar -> tomar
+  job -> tomar
+  tomar -> decidir
+  decidir -> enviar    [label="Sí"]
+  decidir -> no_aplica [label="No"]
+  no_aplica -> fin_no
+  enviar -> aceptado
+  aceptado -> enviada    [label="Sí"]
+  aceptado -> reintentar [label="No"]
+  enviada -> fin
+  reintentar -> espera  [label="Sí"]
+  reintentar -> fallida [label="No"]
+  espera -> job [label="lo toma la\nsiguiente pasada", style=dashed]
+  fallida -> fin_no
+}
