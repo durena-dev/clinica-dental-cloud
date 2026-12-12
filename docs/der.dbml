@@ -152,4 +152,21 @@ Table notifications {
   }
 }
 
+Table app_private.patient_invitations {
+  id_invitation bigint [pk, increment]
+  id_patient bigint [not null, ref: > patients.id_patient, note: 'ON DELETE CASCADE']
+  token_hash char(64) [unique, not null, note: 'SHA-256 of the link token; the token itself is never stored']
+  created_by_user bigint [not null, ref: > users.id_user]
+  created_at timestamptz [not null]
+  expires_at timestamptz [not null, note: 'CHECK patient_invitations_expiry_check: expires_at > created_at']
+  used_at timestamptz
+  revoked_at timestamptz [note: 'CHECK patient_invitations_terminal_check: used_at and revoked_at are not both set']
+  indexes {
+    id_patient [unique, name: 'patient_invitations_one_open_per_patient', note: 'partial: WHERE used_at IS NULL AND revoked_at IS NULL']
+    id_patient [name: 'patient_invitations_patient_idx']
+    created_by_user [name: 'patient_invitations_creator_idx']
+  }
+  Note: 'Private schema: not exposed to the anon and authenticated roles; only the API reads it'
+}
+
 Ref appointments_dentist_service_fkey: appointments.(id_dentist, id_service) > dentist_services.(id_dentist, id_service)

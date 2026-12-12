@@ -174,7 +174,9 @@ Los cambios de estructura se hacen siempre con una migración nueva (`supabase m
 
 ## Documentación
 
-- [Diagrama entidad-relación](docs/DER.png) (fuente editable: [der.dbml](docs/der.dbml), se abre en dbdiagram.io)
+- [Diagrama entidad-relación](docs/DER.png) (fuente editable: [der.dbml](docs/der.dbml), se abre en dbdiagram.io).
+  Incluye las 14 tablas, también `app_private.patient_invitations`; `(!)` marca las columnas obligatorias (`NOT NULL`).
+  La imagen se genera desde `der.dbml` con `npx @softwaretechnik/dbml-renderer -i docs/der.dbml -o der.svg`.
 - [Flujo de agendamiento](docs/flujo-agendamiento.png)
 - [Flujo de atención y expediente](docs/flujo-atencion.png)
 - [Arquitectura](docs/arquitectura.png)
