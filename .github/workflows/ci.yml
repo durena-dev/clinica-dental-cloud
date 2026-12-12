@@ -1,0 +1,57 @@
+# CI de la base de datos: en cada pull request (y en cada push a main) levanta una base PostgreSQL de Supabase en el
+# runner, aplica todas las migraciones y el seed, y corre las pruebas pgTAP. No se conecta a la base de la nube ni
+# usa secretos: las migraciones se aplican en Supabase a mano con `supabase db push --linked` (ver README).
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Un push nuevo al mismo PR cancela la ejecución anterior
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  database:
+    name: Migraciones y pruebas pgTAP
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0 # para comparar con la rama base
+
+      # Una migración que ya está en main pudo aplicarse en la nube: cambiarla dejaría la nube distinta del repositorio.
+      # Los cambios de estructura van siempre en una migración nueva
+      - name: Las migraciones existentes no se editan
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: origin/${{ github.base_ref }}
+        run: |
+          changed=$(git diff --name-only --diff-filter=MDR "$BASE...HEAD" -- supabase/migrations)
+          if [ -n "$changed" ]; then
+            echo "::error::Este PR modifica, renombra o borra migraciones que ya están en la rama base. Cree una migración nueva con 'supabase migration new <nombre>'."
+            echo "$changed"
+            exit 1
+          fi
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.0
+
+      # Solo el contenedor de PostgreSQL: aplica supabase/migrations en orden y después supabase/seed.sql
+      - name: Levantar la base y aplicar migraciones y seed
+        run: supabase db start
+
+      - name: Pruebas pgTAP
+        run: supabase test db
+
+      # Revisa las funciones y triggers del esquema public (errores de tipos, columnas que no existen...)
+      - name: Lint del esquema
+        run: supabase db lint --schema public --level error --fail-on error
