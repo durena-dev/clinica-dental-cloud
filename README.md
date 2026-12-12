@@ -1,11 +1,34 @@
 # Sistema web para consultorios dentales — Base de datos
 
+[![CI](https://github.com/durena-dev/clinica-dental-cloud/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/durena-dev/clinica-dental-cloud/actions/workflows/ci.yml)
+
 Aplicación web para gestionar pacientes, odontólogos, servicios, citas, expediente clínico, notificaciones y reportes de una clínica dental.
 
-**Curso:** Desarrollo de Aplicaciones para la Computación en la Nube (16-0550), ULACIT, III Cuatrimestre 2026  
+**Curso:** Desarrollo de Aplicaciones para la Computación en la Nube (16-0550), ULACIT, III Cuatrimestre 2026, **Grupo 2**  
 **Profesora:** Karol Leal  
-**Estado:** en desarrollo.  
-**Demo:** la base de datos está en Supabase (nube); el API y el frontend se ejecutan localmente según sus README.
+**Estado:** entrega final.
+
+## En producción
+
+| Recurso | Dónde |
+|---|---|
+| Aplicación web | <https://purple-pebble-0511f9e10.6.azurestaticapps.net> |
+| API (estado) | <https://ca-clinica-dental-api.delightfulplant-17665feb.eastus.azurecontainerapps.io/api/v1/health> |
+| Documentación del API (Scalar) | <https://ca-clinica-dental-api.delightfulplant-17665feb.eastus.azurecontainerapps.io/api/scalar/v1> |
+| Base de datos | Supabase, proyecto `clinica-dental` (East US). No es pública: solo el API se conecta a ella |
+
+El API escala a cero cuando nadie lo usa: la primera solicitud después de un rato puede tardar unos segundos.
+
+## Equipo
+
+| Integrante | Rol principal |
+|---|---|
+| David Ureña Aguilar | Coordinación y producto |
+| Daniel Cordero Calderón | Backend y seguridad |
+| Axel Esteban Umaña Marín | Frontend y experiencia |
+| Andrés Váquez Chavarría | Datos y calidad |
+| Diego Rubí Salas | Automatización de despliegues (CI/CD) |
+
 ## Qué es este repositorio
 
 Este repositorio es la **base de datos** del sistema. Contiene:
@@ -16,8 +39,7 @@ Este repositorio es la **base de datos** del sistema. Contiene:
 
 Las invitaciones al portal se almacenan en `app_private.patient_invitations`:
 solo hay un enlace abierto por paciente, el token se guarda como hash y la
-tabla no es visible a los roles `anon` y `authenticated`. Esta migración debe
-aplicarse antes de desplegar el flujo de activación de la API.
+tabla no es visible a los roles `anon` y `authenticated`.
 
 El API y el frontend viven en sus propios repositorios:
 
@@ -40,12 +62,13 @@ El API y el frontend viven en sus propios repositorios:
 La API es un backend modular y sin estado. Los correos de las citas salen de la tabla `notifications`: la API envía la
 confirmación y la cancelación al guardar la cita, y un job programado (Azure Container Apps) envía los recordatorios.
 Cada fila guarda el resultado del último intento (`last_error`, `last_attempt_at`); un fallo transitorio sigue en
-`PENDING` con el próximo intento en `scheduled_for`, y `FAILED` es definitivo. La migración
-`20261212014252_notification_delivery.sql` debe aplicarse antes de desplegar esa versión de la API.
+`PENDING` con el próximo intento en `scheduled_for`, y `FAILED` es definitivo.
 
 ## Estructura del repositorio
 
 ```
+.github/workflows/
+└── ci.yml               CI: migraciones, seed y pruebas pgTAP en cada pull request
 supabase/
 ├── config.toml          configuración de Supabase CLI
 ├── migrations/          migraciones SQL, una por cambio de estructura
@@ -110,13 +133,44 @@ La base de la demo en Supabase se cargó con este mismo `supabase/seed.sql`, as�
 
 La base de datos de la demo está en Supabase, en el proyecto `clinica-dental` (región East US). El esquema se aplicó con la CLI a partir de las migraciones de este repositorio, así que la nube tiene la misma estructura y los mismos datos de prueba que la base local. Las credenciales y la cadena de conexión no se publican en el repositorio.
 
-Próximamente: un proyecto de staging y el despliegue automático de migraciones con GitHub Actions.
+La región es la misma del API en Azure (East US), para que cada consulta viaje lo menos posible. El API se conecta por el
+pooler de Supabase (ver el README del API).
+
+## Integración continua
+
+El workflow [`ci.yml`](.github/workflows/ci.yml) corre en cada pull request y en cada push a `main`:
+
+1. Revisa que el PR no modifique, renombre ni borre migraciones que ya están en la rama base.
+2. Levanta una base PostgreSQL de Supabase en el runner (`supabase db start`), que aplica todas las migraciones en
+   orden y el seed.
+3. Corre las pruebas pgTAP (`supabase test db`).
+4. Revisa funciones y triggers del esquema `public` (`supabase db lint`).
+
+No usa secretos ni se conecta a la base de la nube.
+
+## Cómo se aplica una migración en la nube
+
+Hay una sola base en la nube y la usa la aplicación en producción, así que las migraciones se aplican a mano, después de
+revisarlas, y no desde GitHub Actions. Así la contraseña de la base tampoco se guarda en GitHub.
+
+1. El PR con la migración nueva pasa el CI y lo aprueba otro integrante.
+2. Si el comentario de la migración trae consultas de verificación (por ejemplo, que no haya datos que rompan un
+   `CHECK` nuevo), se corren en el **SQL Editor** de Supabase y deben devolver lo que indica el comentario.
+3. Se fusiona el PR y quien tiene acceso al proyecto aplica la migración:
+
+   ```powershell
+   git pull
+   supabase db push --linked          # muestra las migraciones pendientes y pide confirmación
+   supabase migration list --linked   # cada migración debe aparecer en Local y en Remote
+   ```
+
+4. Si el API necesita la migración, se aplica **antes** de fusionar a `main` la versión del API que la usa.
 
 ## Flujo de trabajo
 
 Ver [CONTRIBUTING.md](CONTRIBUTING.md): ramas cortas, Conventional Commits y pull requests con revisión de otro integrante.
 
-Los cambios de estructura se hacen siempre con una migración nueva (`supabase migration new <nombre>`). Nunca se edita una migración que ya está en `main`.
+Los cambios de estructura se hacen siempre con una migración nueva (`supabase migration new <nombre>`). Nunca se edita una migración que ya está en `main`; el CI lo rechaza.
 
 ## Documentación
 
@@ -124,3 +178,20 @@ Los cambios de estructura se hacen siempre con una migración nueva (`supabase m
 - [Flujo de agendamiento](docs/flujo-agendamiento.png)
 - [Flujo de atención y expediente](docs/flujo-atencion.png)
 - [Arquitectura](docs/arquitectura.png)
+
+## Uso de IA generativa
+
+Durante el desarrollo del repositorio de base de datos el equipo utilizó herramientas de inteligencia artificial
+generativa como apoyo técnico:
+
+- **Herramientas utilizadas:** Claude (Anthropic).
+- **Áreas en las que se utilizaron:**
+  - Revisión de las migraciones y de las restricciones (`CHECK`, índices únicos, llaves foráneas) frente a las reglas
+    de negocio.
+  - Ampliación de las pruebas pgTAP y verificación de cada pull request en una base temporal antes de aprobarlo.
+  - Configuración del workflow de integración continua en GitHub Actions.
+  - Redacción y revisión de documentación técnica.
+- **Declaración de comprensión y responsabilidad:** Todo el código, las configuraciones y la documentación generados
+  con apoyo de IA fueron revisados, adaptados a las reglas de negocio del proyecto, probados y verificados por los
+  integrantes del equipo. Cada integrante comprende el modelo de datos y el funcionamiento de las migraciones
+  entregadas y asume la responsabilidad técnica del sistema para su defensa.
