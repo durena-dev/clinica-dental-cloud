@@ -135,16 +135,20 @@ Table medical_records {
 Table notifications {
   id_notification bigint [pk, increment]
   id_appointment bigint [not null, ref: > appointments.id_appointment]
-  type varchar(20) [not null]
+  type varchar(20) [not null, note: 'CONFIRMATION, REMINDER, CANCELLATION']
   channel varchar(10) [not null, default: 'EMAIL']
   recipient varchar(255) [not null]
-  status varchar(10) [not null, default: 'PENDING', note: 'PENDING, SENT, FAILED, CANCELLED']
+  status varchar(10) [not null, default: 'PENDING', note: 'PENDING, SENT, FAILED, CANCELLED. A transient failure stays PENDING with the next attempt in scheduled_for; FAILED is final']
   retry_count smallint [not null, default: 0, note: 'CHECK notifications_retry_count_check: retry_count >= 0']
-  scheduled_for timestamptz [not null]
-  sent_at timestamptz
+  scheduled_for timestamptz [not null, note: 'when to send it, or when to retry it']
+  sent_at timestamptz [note: 'CHECK notifications_sent_at_check: set if and only if status = SENT']
   created_at timestamptz [not null]
+  last_error varchar(30) [note: 'NO_RECIPIENT, INVALID_RECIPIENT, RESERVED_DOMAIN, RECIPIENT_REJECTED, MESSAGE_REJECTED, SMTP_ERROR, TIMEOUT']
+  last_attempt_at timestamptz
+  previous_starts_at timestamptz [note: 'CONFIRMATION of a rescheduled appointment only: the old start (CHECK notifications_previous_starts_at_check)']
   indexes {
     scheduled_for [name: 'idx_notifications_pending', note: 'partial: WHERE status = PENDING']
+    id_appointment [name: 'idx_notifications_appointment']
   }
 }
 
