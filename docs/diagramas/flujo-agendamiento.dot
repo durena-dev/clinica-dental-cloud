@@ -1,0 +1,33 @@
+// Proceso 1: agendamiento de una cita. Fuente de docs/flujo-agendamiento.png (cómo regenerarlo: docs/diagramas/README.md)
+digraph agendamiento {
+  graph [label="Proceso 1: Agendamiento de una cita", labelloc=t, fontsize=20, fontname="Arial", pad=0.4, nodesep=0.5, ranksep=0.55, bgcolor=white]
+  node  [shape=box, style="rounded,filled", fontname="Arial", fontsize=13, penwidth=1.3, margin="0.25,0.12", color="#475569", fillcolor="#e0e7ff"]
+  edge  [fontname="Arial", fontsize=11, color="#475569", penwidth=1.4]
+
+  inicio      [label="Inicio: paciente o recepción\nselecciona el servicio", color="#ea580c", fillcolor="#fff7ed"]
+  elegir      [label="Elegir odontólogo habilitado\npara ese servicio y una fecha", color="#ea580c", fillcolor="#fff7ed"]
+  consultar   [label="Sistema consulta horario regular,\nbloqueos y citas existentes"]
+  hay_espacio [label="¿Hay espacio\ndisponible?", shape=diamond, style=filled, color="#ca8a04", fillcolor="#fef9c3"]
+  alternativas[label="Mostrar horarios\nalternativos", color="#dc2626", fillcolor="#fee2e2"]
+  validar     [label="Validar datos del paciente\n(obligatorios, identificación sin duplicar)"]
+  validos     [label="¿Datos\nválidos?", shape=diamond, style=filled, color="#ca8a04", fillcolor="#fef9c3"]
+  errores     [label="Mostrar errores\nde validación", color="#dc2626", fillcolor="#fee2e2"]
+  transaccion [label="Dentro de una transacción:\n¿el espacio sigue libre?", shape=diamond, style=filled, color="#ca8a04", fillcolor="#fef9c3"]
+  conflicto   [label="Informar conflicto (409)\ny ofrecer otras opciones", color="#dc2626", fillcolor="#fee2e2"]
+  crear       [label="Crear cita \"Pendiente\", guardar precio de\nreferencia y registrar en bitácora"]
+  avisos      [label="Programar recordatorio (24 h antes)\ny enviar correo de confirmación"]
+  fin         [label="Fin\nCita registrada y paciente notificado", color="#16a34a", fillcolor="#dcfce7"]
+
+  inicio -> elegir -> consultar -> hay_espacio
+  hay_espacio -> validar      [label="Sí"]
+  hay_espacio -> alternativas [label="No"]
+  alternativas -> elegir
+  validar -> validos
+  validos -> transaccion [label="Sí"]
+  validos -> errores     [label="No"]
+  errores -> validar
+  transaccion -> crear     [label="Sí"]
+  transaccion -> conflicto [label="No"]
+  conflicto -> elegir
+  crear -> avisos -> fin
+}

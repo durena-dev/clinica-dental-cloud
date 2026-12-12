@@ -1,0 +1,43 @@
+// Arquitectura en la nube del sistema. Fuente de docs/arquitectura.png (cómo regenerarlo: docs/diagramas/README.md)
+digraph arquitectura {
+  graph [label="Arquitectura en la nube — Sistema para consultorios dentales", labelloc=t, fontsize=20, fontname="Arial",
+         pad=0.4, nodesep=0.6, ranksep=0.75, bgcolor=white, compound=true, newrank=true]
+  node  [shape=box, style="rounded,filled", fontname="Arial", fontsize=13, penwidth=1.3, margin="0.25,0.12"]
+  edge  [fontname="Arial", fontsize=11, color="#475569", penwidth=1.4]
+
+  usuarios [label="Usuarios\n(paciente, recepción, odontólogo, administrador)\nNavegador web / móvil", color="#ea580c", fillcolor="#fff7ed"]
+
+  subgraph cluster_github {
+    label="Desarrollo y entrega (GitHub)"; fontname="Arial"; fontsize=14; style="rounded,dashed"; color="#7c3aed"
+    repos   [label="3 repositorios: base de datos, API y web\nramas feature → dev → main, pull requests con revisión", color="#7c3aed", fillcolor="#ede9fe"]
+    actions [label="GitHub Actions\nCI: formato/lint → pruebas → build → imagen Docker\n(base: migraciones + 91 pruebas pgTAP)\nCD: despliegue en cada push a main", color="#7c3aed", fillcolor="#ede9fe"]
+    ghcr    [label="GitHub Container Registry\nimagen del API (etiquetas sha y latest)", color="#7c3aed", fillcolor="#ede9fe"]
+    repos -> actions [label="push / PR"]
+    actions -> ghcr  [label="publica la imagen"]
+  }
+
+  subgraph cluster_azure {
+    label="Microsoft Azure (Azure for Students)"; fontname="Arial"; fontsize=14; style="rounded,dashed"; color="#2563eb"
+    swa [label="Frontend\nReact + Vite\nAzure Static Web Apps (Free)", color="#2563eb", fillcolor="#dbeafe"]
+    api [label="API REST (/api/v1)\n.NET 10 en contenedor Docker\nAzure Container Apps (escala a cero)\nJWT · roles · OpenAPI (Scalar)", color="#4f46e5", fillcolor="#e0e7ff"]
+    job [label="Recordatorios y reintentos\nAzure Container Apps Job (cada 5 minutos)\nmisma imagen del API: --dispatch-notifications", color="#0d9488", fillcolor="#ccfbf1"]
+  }
+
+  db    [label="Base de datos\nPostgreSQL administrado (Supabase, East US)\nmigraciones versionadas con Supabase CLI", shape=cylinder, color="#ca8a04", fillcolor="#fef9c3"]
+  gmail [label="Correo\nGmail SMTP (MailKit)", color="#16a34a", fillcolor="#dcfce7"]
+
+  usuarios -> swa [label="HTTPS"]
+  swa -> api      [label="JSON / JWT\n(CORS solo para el frontend)"]
+  api -> db       [label="SQL (pooler, TLS)"]
+  job -> db       [label="notificaciones\npendientes"]
+  api -> gmail    [label="confirmación\ny cancelación"]
+  job -> gmail    [label="recordatorios\ny reintentos"]
+
+  actions -> swa [label="despliega dist", style=dashed]
+  actions -> api [label="OIDC: actualiza la imagen", style=dashed]
+  actions -> job [label="actualiza la imagen", style=dashed]
+  ghcr -> api    [label="descarga", style=dotted]
+  repos -> db    [label="supabase db push\n(manual, después de revisar)", style=dashed]
+
+  { rank=same; usuarios; repos }
+}

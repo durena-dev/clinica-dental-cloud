@@ -59,10 +59,19 @@ El API y el frontend viven en sus propios repositorios:
 
 ![Arquitectura cloud](docs/arquitectura.png)
 
-La API es un backend modular y sin estado. Los correos de las citas salen de la tabla `notifications`: la API envía la
-confirmación y la cancelación al guardar la cita, y un job programado (Azure Container Apps) envía los recordatorios.
-Cada fila guarda el resultado del último intento (`last_error`, `last_attempt_at`); un fallo transitorio sigue en
-`PENDING` con el próximo intento en `scheduled_for`, y `FAILED` es definitivo.
+- **Frontend:** React + Vite en Azure Static Web Apps.
+- **API:** .NET 10 en un contenedor de Azure Container Apps, que escala a cero cuando nadie lo usa. Es modular y sin
+  estado; autentica con JWT y autoriza por rol.
+- **Base de datos:** PostgreSQL administrado en Supabase (este repositorio), en la misma región que el API.
+- **Recordatorios:** un Azure Container Apps Job corre cada 5 minutos la misma imagen del API y envía los recordatorios
+  aunque el API esté apagado.
+- **CI/CD:** GitHub Actions prueba cada pull request y, en cada push a `main`, publica la imagen en GitHub Container
+  Registry y despliega en Azure.
+
+Los correos de las citas salen de la tabla `notifications` por Gmail SMTP: el API envía la confirmación y la
+cancelación al guardar la cita, y el job envía los recordatorios. Cada fila guarda el resultado del último intento
+(`last_error`, `last_attempt_at`); un fallo transitorio sigue en `PENDING` con el próximo intento en `scheduled_for`, y
+`FAILED` es definitivo. El detalle está en el [flujo de notificaciones](docs/flujo-notificaciones.png).
 
 ## Estructura del repositorio
 
@@ -75,7 +84,8 @@ supabase/
 ├── seed.sql             datos ficticios de desarrollo
 └── tests/
     └── database/        pruebas pgTAP (*.test.sql)
-docs/                    DER, diagramas de flujo y arquitectura
+docs/                    DER, diagramas de flujo y arquitectura (PNG)
+└── diagramas/           fuentes editables de los diagramas (.dot) y cómo regenerarlos
 ```
 
 ## Levantar la base de datos local
@@ -174,10 +184,16 @@ Los cambios de estructura se hacen siempre con una migración nueva (`supabase m
 
 ## Documentación
 
-- [Diagrama entidad-relación](docs/DER.png) (fuente editable: [der.dbml](docs/der.dbml), se abre en dbdiagram.io)
+- [Diagrama entidad-relación](docs/DER.png) (fuente editable: [der.dbml](docs/der.dbml), se abre en dbdiagram.io).
+  Incluye las 14 tablas, también `app_private.patient_invitations`; `(!)` marca las columnas obligatorias (`NOT NULL`).
+  La imagen se genera desde `der.dbml` con `npx @softwaretechnik/dbml-renderer -i docs/der.dbml -o der.svg`.
 - [Flujo de agendamiento](docs/flujo-agendamiento.png)
 - [Flujo de atención y expediente](docs/flujo-atencion.png)
+- [Flujo de notificaciones por correo](docs/flujo-notificaciones.png)
 - [Arquitectura](docs/arquitectura.png)
+
+Las fuentes editables de la arquitectura y de los flujos están en [docs/diagramas](docs/diagramas/README.md), con los
+comandos para regenerar las imágenes.
 
 ## Uso de IA generativa
 

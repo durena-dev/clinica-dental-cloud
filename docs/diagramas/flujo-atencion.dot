@@ -1,0 +1,31 @@
+// Proceso 2: atención y expediente clínico. Fuente de docs/flujo-atencion.png (cómo regenerarlo: docs/diagramas/README.md)
+digraph atencion {
+  graph [label="Proceso 2: Atención y expediente clínico", labelloc=t, fontsize=20, fontname="Arial", pad=0.4, nodesep=0.5, ranksep=0.55, bgcolor=white]
+  node  [shape=box, style="rounded,filled", fontname="Arial", fontsize=13, penwidth=1.3, margin="0.25,0.12", color="#475569", fillcolor="#e0e7ff"]
+  edge  [fontname="Arial", fontsize=11, color="#475569", penwidth=1.4]
+
+  inicio      [label="Inicio\nOdontólogo consulta su agenda del día", color="#ea580c", fillcolor="#fff7ed"]
+  abrir       [label="Abrir la cita y los datos del paciente", color="#ea580c", fillcolor="#fff7ed"]
+  presenta    [label="¿El paciente\nse presenta?", shape=diamond, style=filled, color="#ca8a04", fillcolor="#fef9c3"]
+  no_asistio  [label="Marcar la cita como\n\"No asistió\"", color="#dc2626", fillcolor="#fee2e2"]
+  bitacora_no [label="Registrar bitácora", color="#dc2626", fillcolor="#fee2e2"]
+  fin_no      [label="Fin\nSin expediente", fillcolor="#f1f5f9"]
+  en_atencion [label="Marcar cita \"En atención\"\ny revisar expedientes previos"]
+  registrar   [label="Registrar examen, diagnóstico,\nplan de tratamiento y notas"]
+  completos   [label="¿Campos obligatorios\ncompletos?", shape=diamond, style=filled, color="#ca8a04", fillcolor="#fef9c3"]
+  errores     [label="Mostrar errores\nde validación", color="#dc2626", fillcolor="#fee2e2"]
+  guardar     [label="Guardar expediente vinculado\na paciente, odontólogo y cita"]
+  completar   [label="Marcar la cita como \"Completada\""]
+  bitacora    [label="Registrar bitácora\n(un seguimiento se agenda como cita nueva)"]
+  fin         [label="Fin\nAtención documentada", color="#16a34a", fillcolor="#dcfce7"]
+
+  inicio -> abrir -> presenta
+  presenta -> no_asistio  [label="No"]
+  presenta -> en_atencion [label="Sí"]
+  no_asistio -> bitacora_no -> fin_no
+  en_atencion -> registrar -> completos
+  completos -> errores [label="No"]
+  completos -> guardar [label="Sí"]
+  errores -> registrar
+  guardar -> completar -> bitacora -> fin
+}
