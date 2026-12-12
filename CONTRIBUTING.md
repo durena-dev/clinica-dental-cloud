@@ -29,11 +29,15 @@ Ejemplos: `feat: agregar endpoint de citas`, `fix: validar traslape de horarios`
 ## Pull requests
 
 1. Crear la rama desde `main` actualizada.
-2. Abrir el pull request hacia `main` y completar la plantilla.
+2. Abrir el pull request hacia `main` y explicar en la descripción qué cambia y cómo se probó.
 3. Necesita al menos una aprobación de otro integrante (nadie aprueba su propio PR).
-4. El pipeline debe pasar antes de hacer merge (cuando exista).
-5. Hacer merge y borrar la rama.
+4. El CI (`.github/workflows/ci.yml`: migraciones, seed y pruebas pgTAP) debe pasar antes de hacer merge.
+5. Hacer merge y borrar la rama. Si el PR trae una migración, se aplica en la nube como indica el README
+   ("Cómo se aplica una migración en la nube").
 
 ## Secretos
 
-Nunca se suben contraseñas, tokens ni cadenas de conexión reales. Se usan variables de entorno (`.env` está en `.gitignore`; la referencia es `.env.example`).
+Nunca se suben contraseñas, tokens ni cadenas de conexión reales. Este repositorio no necesita variables de entorno:
+la base local usa `supabase/config.toml` y la conexión a la nube la guarda la CLI de Supabase en cada equipo
+(`supabase link`), fuera del repositorio. `supabase/.gitignore` excluye los archivos locales de la CLI y los `.env`
+locales.
