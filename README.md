@@ -37,7 +37,11 @@ El API y el frontend viven en sus propios repositorios:
 
 ![Arquitectura cloud](docs/arquitectura.png)
 
-La API es un backend modular y sin estado; los recordatorios de citas los enviará una función programada (planificada).
+La API es un backend modular y sin estado. Los correos de las citas salen de la tabla `notifications`: la API envía la
+confirmación y la cancelación al guardar la cita, y un job programado (Azure Container Apps) envía los recordatorios.
+Cada fila guarda el resultado del último intento (`last_error`, `last_attempt_at`); un fallo transitorio sigue en
+`PENDING` con el próximo intento en `scheduled_for`, y `FAILED` es definitivo. La migración
+`20261212014252_notification_delivery.sql` debe aplicarse antes de desplegar esa versión de la API.
 
 ## Estructura del repositorio
 
@@ -80,6 +84,9 @@ supabase stop       # apaga los contenedores al terminar
 ```
 
 `supabase status` muestra las URLs locales (incluida la de Studio, el panel para ver tablas y datos) y las credenciales de la base local.
+
+El stack local incluye un buzón de prueba (Mailpit): recibe por SMTP en `127.0.0.1:54325` y muestra los correos en
+`http://127.0.0.1:54324`. La API local puede enviar ahí sus correos de citas sin que salgan a Internet.
 
 ## Credenciales de prueba
 

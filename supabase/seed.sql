@@ -264,15 +264,20 @@ JOIN seed_appointments sa ON sa.ref = v.ref;
 -- It is SENT once its time has passed (or before the cancellation, if the appointment was cancelled)
 -- and PENDING while it is still ahead. Only a cancelled appointment whose reminder had not gone out yet
 -- leaves it CANCELLED.
-INSERT INTO notifications (id_appointment, type, recipient, status, retry_count, scheduled_for, sent_at, created_at)
-SELECT n.id_appointment, n.type, n.recipient, n.status, n.retry_count, n.scheduled_for, n.sent_at, n.created_at
+-- The confirmation of appointment 14 failed for good after its 3 retries (1, 5 and 15 minutes apart).
+INSERT INTO notifications (id_appointment, type, recipient, status, retry_count, scheduled_for, sent_at, created_at,
+                           last_error, last_attempt_at)
+SELECT n.id_appointment, n.type, n.recipient, n.status, n.retry_count, n.scheduled_for, n.sent_at, n.created_at,
+       n.last_error, COALESCE(n.sent_at, n.failed_at)
 FROM (
   SELECT sa.id_appointment, 'CONFIRMATION' AS type, p.email AS recipient,
          CASE sa.ref WHEN 14 THEN 'FAILED' WHEN 20 THEN 'PENDING' ELSE 'SENT' END AS status,
-         CASE sa.ref WHEN 14 THEN 2 ELSE 0 END AS retry_count,
+         CASE sa.ref WHEN 14 THEN 3 ELSE 0 END AS retry_count,
          sa.created_at AS scheduled_for,
          CASE WHEN sa.ref IN (14, 20) THEN NULL ELSE sa.created_at + interval '1 minute' END AS sent_at,
-         sa.created_at AS created_at
+         sa.created_at AS created_at,
+         CASE sa.ref WHEN 14 THEN 'SMTP_ERROR' END AS last_error,
+         CASE sa.ref WHEN 14 THEN sa.created_at + interval '21 minutes' END AS failed_at
   FROM seed_appointments sa
   JOIN patients p ON p.identification = sa.patient_id
   UNION ALL
@@ -284,14 +289,14 @@ FROM (
          sa.starts_at - interval '24 hours',
          CASE WHEN sa.starts_at - interval '24 hours' <= h.horizon
               THEN LEAST(sa.starts_at - interval '24 hours' + interval '1 minute', h.horizon) END,
-         sa.created_at
+         sa.created_at, NULL, NULL
   FROM seed_appointments sa
   JOIN patients p ON p.identification = sa.patient_id
   CROSS JOIN seed_context c
   CROSS JOIN LATERAL (SELECT CASE WHEN sa.status = 'CANCELLED' THEN sa.final_at ELSE c.ts END AS horizon) h
   UNION ALL
   SELECT sa.id_appointment, 'CANCELLATION', p.email, 'SENT', 0,
-         sa.final_at, sa.final_at + interval '1 minute', sa.final_at
+         sa.final_at, sa.final_at + interval '1 minute', sa.final_at, NULL, NULL
   FROM seed_appointments sa
   JOIN patients p ON p.identification = sa.patient_id
   WHERE sa.status = 'CANCELLED'
